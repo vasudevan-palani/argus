@@ -38,6 +38,7 @@ google-auth-httplib2==0.2.0
 google-cloud-aiplatform==1.103.0
 google-cloud-appengine-logging==1.6.2
 google-cloud-audit-log==0.3.2
+boto3==1.28.0
 google-cloud-bigquery==3.34.0
 google-cloud-core==2.4.3
 google-cloud-logging==3.12.1

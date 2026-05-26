@@ -199,8 +199,11 @@ def create_app(db_path: str = "argus.db", config_path: str = "monitor.config.yam
         return reject_by_token(approval.token, operator=operator)
 
     @app.get("/approve/{token}")
-    def approve_page_compat(token: str):
-        return RedirectResponse(url=f"/#approve={token}", status_code=HTTP_303_SEE_OTHER)
+    def approve_page_compat(token: str, incident: str | None = None):
+        hash_parts = [f"approve={token}"]
+        if incident:
+            hash_parts.append(f"incident={incident}")
+        return RedirectResponse(url=f"/#{'&'.join(hash_parts)}", status_code=HTTP_303_SEE_OTHER)
 
     @app.post("/approve/{token}")
     def approve_post_compat(

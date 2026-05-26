@@ -1,0 +1,52 @@
+application:
+  name: checkout-service
+  environment: prod
+  region: us-east-1
+metrics:
+  - id: invocations
+    enabled: true
+    source: cloudwatch
+    namespace: AWS/Lambda
+    metric_name: Invocations
+    dimensions:
+      FunctionName: "test-func"
+    stat: Sum
+    period_seconds: 3600
+    unit: count
+    threshold:
+      warning: 1
+      critical: 2
+    scoring:
+      weight: 100
+      type: numeric
+      aggregation: sum
+      higher_is_better: true
+      thresholds:
+        good: 20   # >= good -> normalized 1.0
+        bad: 1 
+  # - id: 5xx_error
+  #   enabled: true
+  #   source: cloudwatch
+  #   namespace: AWS/ApiGateway
+  #   metric_name: 5xxError
+  #   dimensions:
+  #     ApiName: prod-shopfront-api
+  #   stat: Average
+  #   period_seconds: 300
+  #   unit: count
+  #   threshold:
+  #     warning: 1
+  #     critical: 2
+  # - id: 4xx_error
+  #   enabled: true
+  #   source: cloudwatch
+  #   namespace: AWS/ApiGateway
+  #   metric_name: 4xxError
+  #   dimensions:
+  #     ApiName: prod-shopfront-api
+  #   stat: Average
+  #   period_seconds: 300
+  #   unit: count
+  #   threshold:
+  #     warning: 1
+  #     critical: 2

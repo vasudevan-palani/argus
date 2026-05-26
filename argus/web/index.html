@@ -270,13 +270,24 @@
       });
 
       async function handleTokenFromUrl() {
-        const match = window.location.hash.match(/approve=([^&]+)/);
+        const hash = window.location.hash;
+        const match = hash.match(/approve=([^&]+)/);
+        const incidentMatch = hash.match(/incident=([^&]+)/);
         if (!match) return;
         const token = decodeURIComponent(match[1]);
+        const incidentId = incidentMatch ? decodeURIComponent(incidentMatch[1]) : null;
         try {
-          const approval = await api(`/api/approvals/${token}`);
-          const incident = await api(`/api/incidents/${approval.incident_id}`);
-          openModal(approval, incident);
+          if (incidentId) {
+            const [approval, incident] = await Promise.all([
+              api(`/api/approvals/${token}`),
+              api(`/api/incidents/${incidentId}`),
+            ]);
+            openModal(approval, incident);
+          } else {
+            const approval = await api(`/api/approvals/${token}`);
+            const incident = await api(`/api/incidents/${approval.incident_id}`);
+            openModal(approval, incident);
+          }
         } catch (e) {
           showToast(e.message);
         }

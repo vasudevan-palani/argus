@@ -55,108 +55,108 @@ applications:
       cooldown_minutes: 60
 
     escalation:
-      - delay_minutes: 0
+      - delay_minutes: 1
         channel: teams
         target: primary
-      - delay_minutes: 1
-        channel: sms
+      - delay_minutes: 3
+        channel: teams
         target: primary
-      - delay_minutes: 2
+      - delay_minutes: 10
         channel: call
         target: primary
       - delay_minutes: 15
         channel: sms
         target: secondary
 
-  - id: payment-service
-    name: Payment Service
-    team: payments-team
+  # - id: payment-service
+  #   name: Payment Service
+  #   team: payments-team
 
-    owners:
-      primary:
-        name: Payments Team
-        email: payments@company.com
-        phone: "+14085559876"
-      secondary:
-        name: Payments Backup
-        email: payments-backup@company.com
-        phone: "+14085553456"
+  #   owners:
+  #     primary:
+  #       name: Payments Team
+  #       email: payments@company.com
+  #       phone: "+14085559876"
+  #     secondary:
+  #       name: Payments Backup
+  #       email: payments-backup@company.com
+  #       phone: "+14085553456"
 
-    notifications:
-      teams:
-        webhook_env: ARGUS_PAYMENTS_TEAMS_WEBHOOK
-      sms:
-        enabled: true
-      call:
-        enabled: false
+  #   notifications:
+  #     teams:
+  #       webhook_env: ARGUS_PAYMENTS_TEAMS_WEBHOOK
+  #     sms:
+  #       enabled: true
+  #     call:
+  #       enabled: false
 
-    topology: single_region
+  #   topology: single_region
 
-    regions:
-      region: us-east-1
+  #   regions:
+  #     region: us-east-1
 
-    dependencies:
-      - service: RDS
-        region: us-east-1
-        criticality: critical
-      - service: ElastiCache
-        region: us-east-1
-        criticality: medium
+  #   dependencies:
+  #     - service: RDS
+  #       region: us-east-1
+  #       criticality: critical
+  #     - service: ElastiCache
+  #       region: us-east-1
+  #       criticality: medium
 
-    failover:
-      allowed: false
+  #   failover:
+  #     allowed: false
 
-    escalation:
-      - delay_minutes: 0
-        channel: teams
-        target: primary
-      - delay_minutes: 5
-        channel: sms
-        target: primary
-      - delay_minutes: 15
-        channel: sms
-        target: secondary
+  #   escalation:
+  #     - delay_minutes: 0
+  #       channel: teams
+  #       target: primary
+  #     - delay_minutes: 5
+  #       channel: sms
+  #       target: primary
+  #     - delay_minutes: 15
+  #       channel: sms
+  #       target: secondary
 
-  - id: user-api
-    name: User API
-    team: platform-team
+  # - id: user-api
+  #   name: User API
+  #   team: platform-team
 
-    owners:
-      primary:
-        name: Platform Team
-        email: platform@company.com
-        phone: "+14085557890"
+  #   owners:
+  #     primary:
+  #       name: Platform Team
+  #       email: platform@company.com
+  #       phone: "+14085557890"
 
-    notifications:
-      teams:
-        webhook_env: ARGUS_USERAPI_TEAMS_WEBHOOK
-      sms:
-        enabled: false
-      call:
-        enabled: false
+  #   notifications:
+  #     teams:
+  #       webhook_env: ARGUS_USERAPI_TEAMS_WEBHOOK
+  #     sms:
+  #       enabled: false
+  #     call:
+  #       enabled: false
 
-    topology: multi_region
+  #   topology: multi_region
 
-    regions:
-      list:
-        - us-east-1
-        - eu-west-1
+  #   regions:
+  #     list:
+  #       - us-east-1
+  #       - eu-west-1
 
-    dependencies:
-      - service: DynamoDB
-        region: us-east-1
-        criticality: critical
-      - service: DynamoDB
-        region: eu-west-1
-        criticality: critical
+  #   dependencies:
+  #     - service: DynamoDB
+  #       region: us-east-1
+  #       criticality: critical
+  #     - service: DynamoDB
+  #       region: eu-west-1
+  #       criticality: critical
 
-    failover:
-      allowed: false
+  #   failover:
+  #     allowed: false
 
-    escalation:
-      - delay_minutes: 0
-        channel: teams
-        target: primary
-      - delay_minutes: 10
-        channel: sms
-        target: primary
+  #   escalation:
+  #     - delay_minutes: 0
+  #       channel: teams
+  #       target: primary
+  #     - delay_minutes: 10
+  #       channel: sms
+  #       target: primary

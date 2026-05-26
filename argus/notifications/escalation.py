@@ -124,6 +124,7 @@ class EscalationManager:
                     result = send_notification(
                         "teams", webhook, message, title,
                         approval_token=approval_token,
+                        incident_id=incident.id,
                     )
                     success = result.success
                     target_value = webhook[:40] + "..."

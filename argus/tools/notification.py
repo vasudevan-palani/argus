@@ -334,6 +334,7 @@ def send_notification(
     message: str,
     title: str = "Argus Incident Alert",
     approval_token: Optional[str] = None,
+    incident_id: Optional[str] = None,
 ) -> NotificationResult:
     """
     Send a notification via Teams, SMS, or voice call.
@@ -345,6 +346,8 @@ def send_notification(
         title: Optional title (used for Teams cards)
         approval_token: If provided and channel is 'teams', an Approve button is
             added to the card linking to ARGUS_SERVER_URL/approve/<token>.
+        incident_id: If provided alongside approval_token, included in the approval
+            URL so the dashboard can load the incident directly.
 
     Returns:
         NotificationResult with success status
@@ -356,6 +359,8 @@ def send_notification(
                 server_url = os.environ.get("ARGUS_SERVER_URL", "").rstrip("/")
                 if server_url:
                     approval_url = f"{server_url}/approve/{approval_token}"
+                    if incident_id:
+                        approval_url += f"?incident={incident_id}"
                 else:
                     logger.warning(
                         "approval_button_skipped",

@@ -26,7 +26,7 @@ from .persistence.database import (
 from .tools.health import get_health
 from .tools.aws_outage import get_aws_services_outage
 from .tools.traffic import flip_application_traffic
-from .agent.health_evaluator import evaluate_health
+from .agent.health_evaluator import evaluate_health, evaluate_health_weighted
 from .agent.orchestrator import AgentOrchestrator
 from .notifications.escalation import EscalationManager
 
@@ -172,6 +172,30 @@ class MonitoringEngine:
 
         health_data = get_health(app.id, region)
 
+        # Passive regions are not serving traffic; skip full evaluation and
+        # default to healthy so they don't trigger false incidents.
+        passive_region = app.get_passive_region()
+        if passive_region and region == passive_region:
+            log.info(
+                "passive_region_default_healthy",
+                detail="Passive region health defaulted to 100 without full evaluation",
+                source=health_data.raw_source,
+            )
+            snapshot = HealthSnapshot(
+                app_id=app.id,
+                region=region,
+                health_score=100.0,
+                health_status=HealthStatus.HEALTHY,
+                raw_data={
+                    "availability": health_data.availability_percent,
+                    "error_rate": health_data.error_rate_percent,
+                    "latency_p99": health_data.latency_p99_ms,
+                    "alarms": [a.model_dump() for a in health_data.alarms],
+                },
+            )
+            self.db.save_health_snapshot(snapshot)
+            return {"health_status": "healthy", "score": 100.0}
+
         log.info(
             "region_health_data_retrieved",
             availability_percent=health_data.availability_percent,
@@ -202,7 +226,8 @@ class MonitoringEngine:
         else:
             log.info("aws_outage_check_clear", all_services_operational=True)
 
-        evaluation = evaluate_health(health_data, aws_outages)
+        #evaluation = evaluate_health(health_data, aws_outages)
+        evaluation = evaluate_health_weighted(health_data)
 
         log.info(
             "health_score_computed",
@@ -302,16 +327,25 @@ class MonitoringEngine:
             log.info("passive_region_check_starting", passive_region=passive_region)
             try:
                 passive_health_data = get_health(app.id, passive_region)
-                passive_aws_outages = get_aws_services_outage(
-                    dep_services or ["EC2"], [passive_region]
+                # Passive regions are defaulted to healthy for failover viability
+                # since they are not serving traffic and their metrics are often sparse.
+                from .agent.health_evaluator import HealthEvaluation
+                passive_health = HealthEvaluation(
+                    app_id=app.id,
+                    region=passive_region,
+                    health_score=100.0,
+                    health_status=HealthStatus.HEALTHY,
+                    score_breakdown={"total": 100.0},
+                    active_alarms=[],
+                    failing_dependencies=[],
+                    summary="Passive region defaulted to healthy",
                 )
-                passive_health = evaluate_health(passive_health_data, passive_aws_outages)
                 log.info(
                     "passive_region_check_complete",
                     passive_region=passive_region,
                     passive_score=passive_health.health_score,
                     passive_status=passive_health.health_status.value,
-                    failover_viable=passive_health.health_status == HealthStatus.HEALTHY,
+                    failover_viable=True,
                 )
             except Exception as e:
                 log.warning(

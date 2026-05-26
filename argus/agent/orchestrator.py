@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 from typing import Optional
 
 import structlog
@@ -29,6 +30,9 @@ from ..agent.health_evaluator import HealthEvaluation
 from ..persistence.database import HealthStatus
 
 logger = structlog.get_logger(__name__)
+
+# Default knowledge directory; override via ARGUS_KNOWLEDGE_DIR env var
+DEFAULT_KNOWLEDGE_DIR = Path(__file__).resolve().parent.parent.parent / "knowledge"
 
 
 class AgentAnalysis(BaseModel):
@@ -183,6 +187,28 @@ class AgentOrchestrator:
             passive_status=passive_region_health.health_status.value if passive_region_health else None,
         )
 
+        app_knowledge = self._load_app_knowledge(app_id)
+        if app_knowledge:
+            log.info("app_knowledge_loaded", app_id=app_id, knowledge_length=len(app_knowledge))
+
+        metrics_evidence = []
+        for m in health_data.metrics:
+            metric_entry = {
+                "id": m.id,
+                "name": m.name,
+                "value": m.value,
+                "unit": m.unit,
+                "stat": m.stat,
+            }
+            if m.threshold:
+                metric_entry["threshold"] = {
+                    "warning": m.threshold.warning,
+                    "critical": m.threshold.critical,
+                }
+            if m.scoring:
+                metric_entry["scoring"] = m.scoring
+            metrics_evidence.append(metric_entry)
+
         evidence = {
             "application": {"id": app_id, "name": app_name, "region": region},
             "health": {
@@ -196,6 +222,7 @@ class AgentOrchestrator:
                 "synthetic_test_passed": health_data.synthetic_test_passed,
                 "score_breakdown": evaluation.score_breakdown,
             },
+            "metrics": metrics_evidence,
             "aws_outages": [o.model_dump() for o in active_outages],
             "failover": {
                 "allowed": failover_allowed,
@@ -204,7 +231,9 @@ class AgentOrchestrator:
             }
         }
 
-        system_prompt = """You are Argus, an AI platform health monitoring assistant.
+        knowledge_section = f"\n\n## Application Knowledge\n{app_knowledge}\n" if app_knowledge else ""
+
+        system_prompt = f"""You are Argus, an AI platform health monitoring assistant.
 Your role is to analyze operational health evidence and provide clear, actionable incident analysis.
 
 Rules:
@@ -213,9 +242,9 @@ Rules:
 3. Recommend failover only when: active region is degraded/down AND passive is healthy AND failover is allowed AND no cooldown
 4. Always explain your reasoning
 5. Respond with valid JSON only
-
+{knowledge_section}
 Required output format:
-{
+{{
   "incident_summary": "Brief 2-3 sentence description of what is happening",
   "suspected_root_cause": "What is likely causing the issue",
   "aws_outage_correlation": "Whether AWS outages explain the issue, or 'No AWS outages detected'",
@@ -224,11 +253,11 @@ Required output format:
   "failover_rationale": "Why failover is/isn't recommended",
   "risk_level": "low/medium/high/critical",
   "confidence": "low/medium/high"
-}"""
+}}"""
 
         user_prompt = f"Analyze this incident evidence:\n\n{json.dumps(evidence, indent=2)}"
 
-        log.info("ai_request_sending", model=self.model, evidence_keys=list(evidence.keys()))
+        log.info("ai_request_sending", model=self.model, evidence_keys=list(evidence.keys()),user_prompt=user_prompt,system_prompt=system_prompt)
 
         response = self._client.chat.completions.create(
             model=self.model,
@@ -246,6 +275,7 @@ Required output format:
 
         log.info(
             "ai_response_received",
+            data=data,
             model=self.model,
             tokens_used=response.usage.total_tokens if response.usage else None,
             failover_recommended=data.get("failover_recommended"),
@@ -264,6 +294,17 @@ Required output format:
             risk_level=data.get("risk_level", "medium"),
             confidence=data.get("confidence", "medium"),
         )
+
+    def _load_app_knowledge(self, app_id: str) -> str:
+        """Load application-specific knowledge from a markdown file if it exists."""
+        knowledge_dir = Path(os.environ.get("ARGUS_KNOWLEDGE_DIR", str(DEFAULT_KNOWLEDGE_DIR)))
+        knowledge_file = knowledge_dir / f"{app_id}.md"
+        if knowledge_file.exists():
+            try:
+                return knowledge_file.read_text(encoding="utf-8")
+            except Exception as e:
+                logger.warning("knowledge_file_read_failed", app_id=app_id, path=str(knowledge_file), error=str(e))
+        return ""
 
     def _analyze_deterministic(
         self,
